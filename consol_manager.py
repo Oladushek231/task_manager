@@ -4,10 +4,13 @@ menu_pattern = """
 3. Удалить задачу по ID
 4. Выход
 """
+priority_dict= {"3":'low', "2":"medium","1":"high"}
+status_dict= {"1": "active", "2": "close", "3": "frozen"}
 import json
 import os
 from collections import defaultdict
 import sys
+from datetime import datetime
 
 
 # ===≠====== вспомогательные
@@ -19,16 +22,19 @@ def show_all(sorted_setting="id"):
             json.dump([], file)
     # смотрим все задачи и выводим каждую отформатированно
     with open("tasks.json", "r", encoding="utf-8") as file:
+        date_now = datetime.now().date()
         tasks = json.load(file)
         if tasks:
             print("Задачи: ")
             for num, task in enumerate(
-                sorted(tasks, key=lambda x: x[sorted_setting]), 1
+                sorted(tasks, key=lambda x: datetime.strptime(x["deadline"], "%Y-%m-%d") if sorted_setting == "deadline" else x[sorted_setting]), 1
             ):
+                day_diff = (datetime.strptime(task["deadline"], "%Y-%m-%d").date()-date_now).days
                 print(f"""{num}.
             ID: {task['id']},
             Название: {task['title']},
-            Дедлайн: {task["deadline"]},
+            Дедлайн: {task["deadline"]}
+            {f'Осталось {day_diff} дней' if day_diff >=0 else 'Просрок'},
             Приоритет: {task["priority"]},
             Статус: {task["status"]}
             -----------------------------
@@ -39,6 +45,7 @@ def show_all(sorted_setting="id"):
 def return_main_menu():
     print("Нажмите Enter, чтобы вернуться в меню ")
     input()
+    return True
 
 
 # ======================
@@ -72,19 +79,28 @@ def show_task():
 def add_task():
     # вводим нужные данные
     title = input("Введите название: ")
-    deadline = input("Введите дедлайн: ")
+    print('Делайн проекта по шаблону dd mm yyyy')
+    while True:
+        try:
+            deadline = datetime.strptime(input(), "%d %m %Y").date()
+        except ValueError:
+            print('Неверный формат, попробуте еще раз или нажмите Enter для завершения операции')
+            if input() == '':
+                return None
+            continue
+        break
+    
+    
     print("Выберите приоритет (или введите свой):")
     priority_default = {"1": "high", "2": "medium", "3": "low"}
     for key, value in priority_default.items():
         print(f"{key} - {value}")
-    answer = input("Приоритет: ")
-    priority = priority_default.get(answer, answer)
+    priority = input("Приоритет: ")
     print("Выберите статус: ")
     status_default = {"1": "active", "2": "close", "3": "frozen"}
     for key, value in status_default.items():
         print(f"{key} - {value}")
-    answer = input("Статус: ")
-    status = status_default.get(answer, answer)
+    status = input("Статус: ")
     # создаем новый json
     with open("tasks.json", "r", encoding="utf-8") as file:
         tasks = json.load(file)
@@ -92,7 +108,7 @@ def add_task():
         new_task = {
             "id": max(tasks_ids) + 1 if tasks_ids else 1,
             "title": title,
-            "deadline": deadline,
+            "deadline": deadline.strftime("%Y-%m-%d"),
             "priority": priority,
             "status": status,
         }
@@ -110,17 +126,14 @@ def add_task():
             
 добавлена
             """)
-    return None
+        input('Нажмите Enter, чтобы продолжить')
+        return None
 
 
 # удаление задачи
 def del_task():
     # Вывод списка задач
-    while (answer := input("Показать список задач? y/n ").strip().lower()) not in {
-        "y",
-        "n",
-    }:
-        pass
+    answer = input("Показать список задач? y/n ")
     if answer == "y":
         show_all()
     # Выбираем ID для удаления
@@ -148,8 +161,8 @@ def del_task():
                         with open("tasks.json", "w", encoding="utf-8") as file:
                             json.dump(tasks, file, ensure_ascii=False, indent=4)
                             print("Удалено")
-
-                        return_main_menu()
+                            if return_main_menu():
+                                return None
 
                     elif answer == "n":
                         return None
@@ -157,7 +170,8 @@ def del_task():
         # если не y и не n, цикл продолжается
         else:
             print("Такого id нет\n")
-        return_main_menu()
+        if return_main_menu():
+            return None
 
 
 if __name__ == "__main__":
